@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Post-Live Build Report Process</title>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700;800;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0e1a;
+    --card-bg: #111827;
+    --border: #1e293b;
+    --accent-1: #f97316;
+    --accent-1-glow: rgba(249, 115, 22, 0.25);
+    --accent-2: #06b6d4;
+    --accent-2-glow: rgba(6, 182, 212, 0.25);
+    --accent-3: #a855f7;
+    --accent-3-glow: rgba(168, 85, 247, 0.25);
+    --text: #f1f5f9;
+    --text-dim: #94a3b8;
+    --text-muted: #64748b;
+    --success: #22c55e;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Be Vietnam Pro', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Noise overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 60px 40px 80px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* HEADER */
+  .header {
+    text-align: center;
+    margin-bottom: 70px;
+    animation: fadeDown 0.8s ease-out;
+  }
+
+  .header-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    color: var(--accent-2);
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+  }
+
+  .header-label::before,
+  .header-label::after {
+    content: '';
+    width: 40px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent-2));
+  }
+  .header-label::after {
+    background: linear-gradient(90deg, var(--accent-2), transparent);
+  }
+
+  .header h1 {
+    font-size: 38px;
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: -0.5px;
+    background: linear-gradient(135deg, #fff 0%, #94a3b8 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 12px;
+  }
+
+  .header p {
+    font-size: 15px;
+    color: var(--text-muted);
+    font-weight: 300;
+  }
+
+  /* TIMELINE */
+  .timeline {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  /* Central line */
+  .timeline::before {
+    content: '';
+    position: absolute;
+    left: 140px;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background: linear-gradient(
+      180deg,
+      var(--accent-1) 0%,
+      var(--accent-2) 50%,
+      var(--accent-3) 100%
+    );
+    border-radius: 2px;
+    opacity: 0.4;
+  }
+
+  /* MILESTONE */
+  .milestone {
+    display: flex;
+    align-items: flex-start;
+    gap: 40px;
+    position: relative;
+    padding: 0 0 60px 0;
+    animation: fadeUp 0.7s ease-out both;
+  }
+
+  .milestone:nth-child(1) { animation-delay: 0.2s; }
+  .milestone:nth-child(2) { animation-delay: 0.5s; }
+  .milestone:nth-child(3) { animation-delay: 0.8s; }
+
+  .milestone:last-child { padding-bottom: 0; }
+
+  /* Day badge */
+  .day-badge {
+    width: 120px;
+    flex-shrink: 0;
+    text-align: right;
+    padding-top: 28px;
+  }
+
+  .day-number {
+    font-family: 'Space Mono', monospace;
+    font-size: 42px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -2px;
+  }
+
+  .milestone:nth-child(1) .day-number { color: var(--accent-1); }
+  .milestone:nth-child(2) .day-number { color: var(--accent-2); }
+  .milestone:nth-child(3) .day-number { color: var(--accent-3); }
+
+  .day-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: var(--text-muted);
+    margin-top: 4px;
+  }
+
+  /* Node on timeline */
+  .node {
+    position: absolute;
+    left: 140px;
+    top: 30px;
+    transform: translateX(-50%);
+    z-index: 2;
+  }
+
+  .node-dot {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 3px solid;
+    background: var(--bg);
+    position: relative;
+  }
+
+  .milestone:nth-child(1) .node-dot {
+    border-color: var(--accent-1);
+    box-shadow: 0 0 20px var(--accent-1-glow), 0 0 40px var(--accent-1-glow);
+  }
+  .milestone:nth-child(2) .node-dot {
+    border-color: var(--accent-2);
+    box-shadow: 0 0 20px var(--accent-2-glow), 0 0 40px var(--accent-2-glow);
+  }
+  .milestone:nth-child(3) .node-dot {
+    border-color: var(--accent-3);
+    box-shadow: 0 0 20px var(--accent-3-glow), 0 0 40px var(--accent-3-glow);
+  }
+
+  .node-dot::after {
+    content: '';
+    position: absolute;
+    inset: 4px;
+    border-radius: 50%;
+  }
+
+  .milestone:nth-child(1) .node-dot::after { background: var(--accent-1); }
+  .milestone:nth-child(2) .node-dot::after { background: var(--accent-2); }
+  .milestone:nth-child(3) .node-dot::after { background: var(--accent-3); }
+
+  /* Pulse animation */
+  .node-pulse {
+    position: absolute;
+    inset: -6px;
+    border-radius: 50%;
+    border: 1px solid;
+    animation: pulse 2.5s ease-out infinite;
+  }
+
+  .milestone:nth-child(1) .node-pulse { border-color: var(--accent-1); }
+  .milestone:nth-child(2) .node-pulse { border-color: var(--accent-2); }
+  .milestone:nth-child(3) .node-pulse { border-color: var(--accent-3); }
+
+  /* Card */
+  .card {
+    margin-left: 40px;
+    flex: 1;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px 32px;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+  }
+
+  .card:hover {
+    transform: translateY(-2px);
+  }
+
+  .milestone:nth-child(1) .card:hover {
+    box-shadow: 0 8px 40px var(--accent-1-glow);
+  }
+  .milestone:nth-child(2) .card:hover {
+    box-shadow: 0 8px 40px var(--accent-2-glow);
+  }
+  .milestone:nth-child(3) .card:hover {
+    box-shadow: 0 8px 40px var(--accent-3-glow);
+  }
+
+  /* Card top accent line */
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+  }
+
+  .milestone:nth-child(1) .card::before {
+    background: linear-gradient(90deg, var(--accent-1), transparent);
+  }
+  .milestone:nth-child(2) .card::before {
+    background: linear-gradient(90deg, var(--accent-2), transparent);
+  }
+  .milestone:nth-child(3) .card::before {
+    background: linear-gradient(90deg, var(--accent-3), transparent);
+  }
+
+  .card-phase {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  .milestone:nth-child(1) .card-phase { color: var(--accent-1); }
+  .milestone:nth-child(2) .card-phase { color: var(--accent-2); }
+  .milestone:nth-child(3) .card-phase { color: var(--accent-3); }
+
+  .card h3 {
+    font-size: 20px;
+    font-weight: 700;
+    margin-bottom: 18px;
+    color: var(--text);
+  }
+
+  .task-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .task-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px 16px;
+    background: rgba(255,255,255,0.02);
+    border: 1px solid rgba(255,255,255,0.04);
+    border-radius: 10px;
+    transition: background 0.2s ease;
+  }
+
+  .task-item:hover {
+    background: rgba(255,255,255,0.05);
+  }
+
+  .task-icon {
+    flex-shrink: 0;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    margin-top: 1px;
+  }
+
+  .milestone:nth-child(1) .task-icon {
+    background: rgba(249, 115, 22, 0.15);
+  }
+  .milestone:nth-child(2) .task-icon {
+    background: rgba(6, 182, 212, 0.15);
+  }
+  .milestone:nth-child(3) .task-icon {
+    background: rgba(168, 85, 247, 0.15);
+  }
+
+  .task-content h4 {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 3px;
+  }
+
+  .task-content p {
+    font-size: 12.5px;
+    color: var(--text-muted);
+    line-height: 1.5;
+    font-weight: 300;
+  }
+
+  /* Output badge */
+  .output-badge {
+    margin-top: 16px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+  }
+
+  .milestone:nth-child(1) .output-badge {
+    background: rgba(249, 115, 22, 0.1);
+    border: 1px solid rgba(249, 115, 22, 0.25);
+    color: var(--accent-1);
+  }
+  .milestone:nth-child(2) .output-badge {
+    background: rgba(6, 182, 212, 0.1);
+    border: 1px solid rgba(6, 182, 212, 0.25);
+    color: var(--accent-2);
+  }
+  .milestone:nth-child(3) .output-badge {
+    background: rgba(168, 85, 247, 0.1);
+    border: 1px solid rgba(168, 85, 247, 0.25);
+    color: var(--accent-3);
+  }
+
+  /* FOOTER */
+  .footer {
+    text-align: center;
+    margin-top: 60px;
+    padding-top: 30px;
+    border-top: 1px solid var(--border);
+    animation: fadeUp 0.7s ease-out 1.1s both;
+  }
+
+  .footer p {
+    font-size: 12px;
+    color: var(--text-muted);
+    font-weight: 300;
+  }
+
+  .footer .project-name {
+    font-weight: 600;
+    color: var(--text-dim);
+  }
+
+  /* ANIMATIONS */
+  @keyframes fadeDown {
+    from { opacity: 0; transform: translateY(-20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(30px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes pulse {
+    0% { transform: scale(1); opacity: 0.6; }
+    100% { transform: scale(2.5); opacity: 0; }
+  }
+
+  /* Responsive */
+  @media (max-width: 768px) {
+    .container { padding: 40px 20px 60px; }
+    .header h1 { font-size: 26px; }
+    .timeline::before { left: 24px; }
+    .day-badge { width: 50px; }
+    .day-number { font-size: 28px; }
+    .day-label { font-size: 9px; }
+    .node { left: 24px; }
+    .card { margin-left: 20px; padding: 20px; }
+    .card h3 { font-size: 17px; }
+    .milestone { gap: 20px; }
+  }
+</style>
+</head>
+<body>
+  <div class="container">
+
+    <!-- Header -->
+    <div class="header">
+      <div class="header-label">Post-Live Build Process</div>
+      <h1>Quy Trình Report<br>Sau Khi Up Build Live</h1>
+      <p>Mobile Card Game — Theo dõi & đánh giá hiệu quả sau mỗi lần phát hành</p>
+    </div>
+
+    <!-- Timeline -->
+    <div class="timeline">
+
+      <!-- DAY 1 -->
+      <div class="milestone">
+        <div class="day-badge">
+          <div class="day-number">D1</div>
+          <div class="day-label">Ngày đầu</div>
+        </div>
+        <div class="node">
+          <div class="node-dot">
+            <div class="node-pulse"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-phase">Phase 01 — Kiểm tra sức khoẻ</div>
+          <h3>Health Check & Quick Scan</h3>
+          <div class="task-list">
+            <div class="task-item">
+              <div class="task-icon">🗺️</div>
+              <div class="task-content">
+                <h4>Kiểm tra User Journey</h4>
+                <p>Rà soát toàn bộ luồng trải nghiệm người chơi — có gì bất thường, lỗi flow, hoặc điểm nghẽn không?</p>
+              </div>
+            </div>
+            <div class="task-item">
+              <div class="task-icon">⚖️</div>
+              <div class="task-content">
+                <h4>Kiểm tra Balancing</h4>
+                <p>Hệ thống cân bằng có hoạt động đúng mong muốn không? Độ khó, reward, economy có ổn?</p>
+              </div>
+            </div>
+          </div>
+          <div class="output-badge">
+            ✦ Output: Báo cáo nhanh khi kiểm tra xong
+          </div>
+        </div>
+      </div>
+
+      <!-- DAY 3 -->
+      <div class="milestone">
+        <div class="day-badge">
+          <div class="day-number">D3</div>
+          <div class="day-label">Ba ngày</div>
+        </div>
+        <div class="node">
+          <div class="node-dot">
+            <div class="node-pulse"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-phase">Phase 02 — Đối chiếu KPI</div>
+          <h3>KPI Reality Check</h3>
+          <div class="task-list">
+            <div class="task-item">
+              <div class="task-icon">📊</div>
+              <div class="task-content">
+                <h4>Đối chiếu KPI thực tế vs. mong muốn</h4>
+                <p>So sánh các chỉ số thực tế sau 3 ngày với KPI target đã đặt ra trước khi lên build.</p>
+              </div>
+            </div>
+            <div class="task-item">
+              <div class="task-icon">🔍</div>
+              <div class="task-content">
+                <h4>Phát hiện sớm bất thường</h4>
+                <p>Nhận diện các chỉ số lệch quá xa so với kỳ vọng để chuẩn bị phân tích sâu hơn.</p>
+              </div>
+            </div>
+          </div>
+          <div class="output-badge">
+            ✦ Output: Bảng so sánh KPI thực tế vs. mục tiêu
+          </div>
+        </div>
+      </div>
+
+      <!-- DAY 7 -->
+      <div class="milestone">
+        <div class="day-badge">
+          <div class="day-number">D7</div>
+          <div class="day-label">Một tuần</div>
+        </div>
+        <div class="node">
+          <div class="node-dot">
+            <div class="node-pulse"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-phase">Phase 03 — Phân tích chuyên sâu</div>
+          <h3>Deep Dive Report</h3>
+          <div class="task-list">
+            <div class="task-item">
+              <div class="task-icon">📋</div>
+              <div class="task-content">
+                <h4>Report chi tiết toàn diện</h4>
+                <p>Tổng hợp đầy đủ dữ liệu, biểu đồ, và phân tích sau 7 ngày vận hành build live.</p>
+              </div>
+            </div>
+            <div class="task-item">
+              <div class="task-icon">🎯</div>
+              <div class="task-content">
+                <h4>Tìm nguyên nhân đạt / không đạt KPI</h4>
+                <p>Root cause analysis — Tại sao đạt? Tại sao chưa đạt? Rút bài học và đề xuất hành động tiếp theo.</p>
+              </div>
+            </div>
+          </div>
+          <div class="output-badge">
+            ✦ Output: Báo cáo chi tiết + Đề xuất hành động
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Footer -->
+    <div class="footer">
+      <p>Quy trình áp dụng cho mỗi lần up build live — <span class="project-name">Mobile Card Game Project</span></p>
+    </div>
+
+  </div>
+</body>
+</html>
